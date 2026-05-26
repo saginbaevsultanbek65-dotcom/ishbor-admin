@@ -1,65 +1,108 @@
-import Image from "next/image";
+'use client'
+import { useEffect, useState } from 'react'
 
-export default function Home() {
+export default function Dashboard() {
+  const [stats, setStats] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+
+  const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
+  const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+
+  async function fetchCount(table: string, filter = '') {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=id${filter}`, {
+      headers: { 'apikey': SUPABASE_KEY, 'Authorization': `Bearer ${SUPABASE_KEY}`, 'Prefer': 'count=exact', 'Range': '0-0' }
+    })
+    const count = res.headers.get('content-range')?.split('/')[1] || '0'
+    return parseInt(count)
+  }
+
+  useEffect(() => {
+    async function load() {
+      const today = new Date().toISOString().split('T')[0]
+      const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0]
+
+      const [
+        total_users, seekers, employers,
+        total_jobs, active_jobs,
+        total_applications,
+        today_users, today_jobs, today_apps,
+        month_users, month_jobs,
+      ] = await Promise.all([
+        fetchCount('users'),
+        fetchCount('users', '&role=eq.seeker'),
+        fetchCount('users', '&role=eq.employer'),
+        fetchCount('jobs'),
+        fetchCount('jobs', '&status=eq.active'),
+        fetchCount('applications'),
+        fetchCount('users', `&created_at=gte.${today}`),
+        fetchCount('jobs', `&created_at=gte.${today}`),
+        fetchCount('applications', `&applied_at=gte.${today}`),
+        fetchCount('users', `&created_at=gte.${monthStart}`),
+        fetchCount('jobs', `&created_at=gte.${monthStart}`),
+      ])
+
+      setStats({ total_users, seekers, employers, total_jobs, active_jobs, total_applications, today_users, today_jobs, today_apps, month_users, month_jobs })
+      setLoading(false)
+    }
+    load()
+  }, [])
+
+  if (loading) return <div className="p-8 text-gray-500">Yuklanmoqda...</div>
+
+  const cards = [
+    { label: 'Jami foydalanuvchilar', value: stats.total_users, icon: '👥', sub: `Bugun +${stats.today_users}`, color: 'border-blue-500' },
+    { label: 'Ish izlovchilar',       value: stats.seekers,      icon: '💼', sub: '',                          color: 'border-green-500' },
+    { label: 'Ish beruvchilar',       value: stats.employers,    icon: '🏢', sub: '',                          color: 'border-purple-500' },
+    { label: 'Jami vakansiyalar',     value: stats.total_jobs,   icon: '📋', sub: `Bugun +${stats.today_jobs}`, color: 'border-orange-500' },
+    { label: 'Faol vakansiyalar',     value: stats.active_jobs,  icon: '🟢', sub: '',                          color: 'border-emerald-500' },
+    { label: 'Jami arizalar',         value: stats.total_applications, icon: '📨', sub: `Bugun +${stats.today_apps}`, color: 'border-pink-500' },
+  ]
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="p-6">
+      <h1 className="text-2xl font-bold text-white mb-1">Dashboard</h1>
+      <p className="text-gray-500 text-sm mb-6">Platformaning umumiy holati</p>
+
+      {/* Kartalar */}
+      <div className="grid grid-cols-3 gap-4 mb-8">
+        {cards.map((c, i) => (
+          <div key={i} className={`bg-gray-900 rounded-xl border-l-4 ${c.color} p-4`}>
+            <div className="flex justify-between items-start mb-3">
+              <span className="text-2xl">{c.icon}</span>
+              {c.sub && <span className="text-xs text-green-400">{c.sub}</span>}
+            </div>
+            <p className="text-3xl font-bold text-white">{c.value}</p>
+            <p className="text-sm text-gray-500 mt-1">{c.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Bu oy */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="bg-gray-900 rounded-xl border border-gray-800 p-5">
+          <h2 className="font-semibold text-white mb-4">Bu oy statistika</h2>
+          <div className="flex flex-col gap-3">
+            <div className="flex justify-between">
+              <span className="text-gray-400 text-sm">Yangi foydalanuvchilar</span>
+              <span className="text-blue-400 font-semibold">+{stats.month_users}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-gray-400 text-sm">Yangi vakansiyalar</span>
+              <span className="text-orange-400 font-semibold">+{stats.month_jobs}</span>
+            </div>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="bg-gray-900 rounded-xl border border-gray-800 p-5">
+          <h2 className="font-semibold text-white mb-4">Tezkor havolalar</h2>
+          <div className="flex flex-col gap-2">
+            <a href="/users" className="text-blue-400 text-sm hover:text-blue-300">→ Foydalanuvchilar</a>
+            <a href="/jobs" className="text-blue-400 text-sm hover:text-blue-300">→ Vakansiyalar</a>
+            <a href="/applications" className="text-blue-400 text-sm hover:text-blue-300">→ Arizalar</a>
+            <a href="/reports" className="text-blue-400 text-sm hover:text-blue-300">→ Hisobotlar</a>
+          </div>
         </div>
-      </main>
+      </div>
     </div>
-  );
+  )
 }
