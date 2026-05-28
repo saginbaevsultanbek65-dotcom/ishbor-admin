@@ -9,6 +9,7 @@ const NAV = [
   { href: '/jobs',          label: '💼 Vakansiyalar'        },
   { href: '/applications',  label: '📨 Arizalar'            },
   { href: '/reports',       label: '📈 Hisobotlar'          },
+  { href: '/ads', label: '📣 Reklamalar' },
 ]
 
 export default function AdminShell({ children }: { children: React.ReactNode }) {
